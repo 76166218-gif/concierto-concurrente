@@ -1,52 +1,153 @@
-// Clase que administra las entradas del concierto.
+import java.util.HashMap;
+import java.util.Map;
+
+
 public class VentaEntradas {
 
-    // Cantidad de entradas disponibles.
+
     private int entradasDisponibles;
-
-    // Cantidad de entradas vendidas.
     private int entradasVendidas;
+    private int totalCompras;
+    private int totalCancelaciones;
 
-    // Constructor.
-    public VentaEntradas(int cantidad) {
 
-        // Evitamos crear un sistema con stock negativo.
-        if (cantidad < 0) {
+    // Entradas que cada comprador ha adquirido en total.
+    private Map<String, Integer> entradasAdquiridas;
+
+
+    // Entradas que cada comprador conserva actualmente.
+    private Map<String, Integer> entradasEnPosesion;
+
+
+    public VentaEntradas(int cantidadInicial) {
+
+
+        if (cantidadInicial < 0) {
             throw new IllegalArgumentException(
-                "La cantidad no puede ser negativa"
+                "La cantidad inicial no puede ser negativa."
             );
         }
 
-        this.entradasDisponibles = cantidad;
-        this.entradasVendidas = 0;
+
+        entradasDisponibles = cantidadInicial;
+        entradasVendidas = 0;
+        totalCompras = 0;
+        totalCancelaciones = 0;
+
+
+        entradasAdquiridas = new HashMap<>();
+        entradasEnPosesion = new HashMap<>();
     }
 
-    // Método sincronizado para comprar una entrada.
-    // Solo un hilo puede ejecutar este método
-    // a la vez sobre el mismo objeto VentaEntradas.
-    public synchronized boolean comprarEntrada() {
 
-        // Si no hay entradas, la compra no se realiza.
-        if (entradasDisponibles == 0) {
+    // Compra sincronizada.
+    public synchronized boolean comprarEntrada(String comprador) {
+
+
+        int adquiridas = entradasAdquiridas.getOrDefault(comprador, 0);
+
+
+        // Cada comprador puede adquirir como máximo 4 entradas.
+        if (adquiridas >= 4) {
+            System.out.println(comprador +
+                " alcanzó su límite de 4 entradas.");
             return false;
         }
 
-        // Descontamos una entrada disponible.
-        entradasDisponibles--;
 
-        // Registramos una venta exitosa.
+        if (entradasDisponibles <= 0) {
+            System.out.println(comprador +
+                " no pudo comprar: no hay entradas disponibles.");
+            return false;
+        }
+
+
+        entradasDisponibles--;
         entradasVendidas++;
+        totalCompras++;
+
+
+        entradasAdquiridas.put(comprador, adquiridas + 1);
+
+
+        int posesion = entradasEnPosesion.getOrDefault(comprador, 0);
+        entradasEnPosesion.put(comprador, posesion + 1);
+
+
+        System.out.println(comprador + " compró 1 entrada.");
+
 
         return true;
     }
 
-    // Consulta segura del stock disponible.
+
+    // Método de compatibilidad con las pruebas anteriores.
+    public synchronized boolean comprarEntrada() {
+        return comprarEntrada("Comprador general");
+    }
+
+
+    // Devolución sincronizada.
+    public synchronized boolean cancelarCompra(
+        String comprador, int cantidad) {
+
+
+        if (cantidad <= 0) {
+            System.out.println("Cantidad de devolución inválida.");
+            return false;
+        }
+
+
+        int posesion = entradasEnPosesion.getOrDefault(comprador, 0);
+
+
+        // Impide devolver entradas que ya no conserva.
+        if (cantidad > posesion) {
+            System.out.println(comprador +
+                " no puede devolver " + cantidad +
+                " entradas. Solo conserva " + posesion + ".");
+            return false;
+        }
+
+
+        entradasEnPosesion.put(comprador, posesion - cantidad);
+
+
+        entradasDisponibles += cantidad;
+        entradasVendidas -= cantidad;
+        totalCancelaciones += cantidad;
+
+
+        System.out.println(comprador +
+            " devolvió " + cantidad + " entrada(s).");
+
+
+        return true;
+    }
+
+
     public synchronized int getEntradasDisponibles() {
         return entradasDisponibles;
     }
 
-    // Consulta segura de las entradas vendidas.
+
+    // Representa las ventas netas.
     public synchronized int getEntradasVendidas() {
         return entradasVendidas;
+    }
+
+
+    public synchronized int getTotalCompras() {
+        return totalCompras;
+    }
+
+
+    public synchronized int getTotalCancelaciones() {
+        return totalCancelaciones;
+    }
+
+
+    public synchronized int getEntradasAdquiridas(String comprador) {
+        return entradasAdquiridas.getOrDefault(comprador, 0);
     }
 }
